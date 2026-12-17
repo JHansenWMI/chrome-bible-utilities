@@ -14,7 +14,7 @@ let chapterPickerMissing = false;
 
 window.addEventListener("load", () => {
   setTimeout(async () => {
-    console.info("\x1b[34m\x1b[42m [%s] \x1b[0m", "extension loaded", "Project verses from bible.com");
+    console.info("\x1b[34m\x1b[42m [%s] \x1b[0m", "extension loaded", "Project verses for WMI");
     await createSettingsActions();
     await loadDisplaySettings();
     await initEvents();

@@ -80,6 +80,10 @@ function getHelpContent() {
               <strong>Edit All</strong> to Copy/Paste/Edit multiple References
             </li>
             <li>
+              <strong class="key-code example-btn">${icons.clean}</strong>
+              <strong>Clean</strong> a pasted list (commas, new lines, Roman numerals, typos) into one reference per line
+            </li>
+            <li>
               <strong class="key-code example-btn">${icons.add}</strong>
               will pin current Reference if search input is empty</li>
             <li>

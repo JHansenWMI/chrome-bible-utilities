@@ -39,4 +39,10 @@ describe("findBookKey", () => {
   it("returns undefined when no book matches", () => {
     expect(findBookKey("xyz", booksCacheObj)).toBeUndefined();
   });
+
+  it("resolves standard English abbreviations through the book map", () => {
+    expect(findBookKey("Jn", booksCacheObj)).toBe("JHN");
+    expect(findBookKey("1 Cor", booksCacheObj)).toBe("1CO");
+    expect(findBookKey("Matt", booksCacheObj)).toBe("MAT");
+  });
 });

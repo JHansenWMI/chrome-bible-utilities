@@ -241,6 +241,10 @@ function createPinVersesBox() {
   $("#pin-add-verse", form).addEventListener("keydown", onReferenceKeydown);
   $('button[data-key="edit"]', form).addEventListener("click", onReferenceEdit);
   $('button[data-key="save"]', form).addEventListener("click", onReferenceSave);
+  $('button[data-key="clean"]', form).addEventListener("click", onReferenceClean);
+  $("#pinned-verses-editor", form).addEventListener("input", () => {
+    delete $("#pinned-verses-editor").dataset.cleaned;
+  });
 
   initShiftKeyEvents();
 
@@ -456,17 +460,131 @@ function onReferenceEdit(e) {
   editor.style.display = "block";
   e.target.closest(".action-btn").classList.add("hidden-action");
   $('#verses-text-box button[data-key="save"]').classList.remove("hidden-action");
+  $('#verses-text-box button[data-key="clean"]').classList.remove("hidden-action");
+  delete editor.dataset.cleaned;
+  showPinCleanNote("");
 }
 
-function onReferenceSave(e) {
+function pinsFromVerseItems(items) {
+  return items.map(item => {
+    if (item.key && item.status !== "review") {
+      return { text: item.text, key: item.key };
+    }
+    return makePinItem(item.text, booksCacheObj);
+  });
+}
+
+function showPinCleanNote(text) {
+  const note = $("#pin-clean-note");
+  if (note) {
+    note.textContent = text || "";
+  }
+}
+
+async function withPinCleanBusy(fn) {
+  const buttons = $$('#verses-text-box button[data-key="clean"], #verses-text-box button[data-key="save"]');
+  buttons.forEach(b => {
+    b.disabled = true;
+  });
+  try {
+    return await fn();
+  } finally {
+    buttons.forEach(b => {
+      b.disabled = false;
+    });
+  }
+}
+
+async function maybeAskTypeSafe(raw, parsed) {
+  const body = buildBookChoiceRequest(raw, parsed.items);
+  if (!body) {
+    return parsed;
+  }
+  let result = await chrome.runtime.sendMessage({
+    action: "typesafeSystemOne",
+    payload: { body }
+  });
+  if (result && result.missingKey) {
+    const add = await simpleConfirm(
+      "Some book names are still unclear. A TypeSafe API key can pick the right book from the likely matches.",
+      { cancel: "Skip", ok: "Add key", focus: "yes", title: "Clean references" }
+    );
+    if (!add) {
+      return parsed;
+    }
+    const key = await simplePrompt("TypeSafe API key (stored only on this computer)", "", "ts_...");
+    if (!key || !key.trim()) {
+      return parsed;
+    }
+    await chrome.storage.local.set({ typesafeApiKey: key.trim() });
+    result = await chrome.runtime.sendMessage({
+      action: "typesafeSystemOne",
+      payload: { body }
+    });
+  }
+  if (result && result.unauthorized) {
+    await chrome.storage.local.remove("typesafeApiKey");
+    await simpleAlert("That TypeSafe key was not accepted. The list was cleaned without it.");
+    return parsed;
+  }
+  if (!result || !result.ok || !result.data || !result.data.answers) {
+    if (result && result.error) {
+      showPinCleanNote("Cleaned locally. TypeSafe could not finish: " + String(result.error).slice(0, 160));
+    }
+    return parsed;
+  }
+  return applyBookChoices(parsed.items, result.data.answers, booksCacheObj);
+}
+
+async function rewriteEditorWithParser(askAi) {
   const editor = $("#pinned-verses-editor");
+  const raw = editor.value;
+  let parsed = parseVerseList(raw, booksCacheObj);
+  if (askAi) {
+    parsed = await maybeAskTypeSafe(raw, parsed);
+  }
+  editor.value = parsed.cleanText;
+  showPinCleanNote(summarizeVerseList(parsed));
+  return parsed;
+}
+
+async function onReferenceClean() {
+  await withPinCleanBusy(async () => {
+    const parsed = await rewriteEditorWithParser(true);
+    $("#pinned-verses-editor").dataset.cleaned = "1";
+    showPinCleanNote(summarizeVerseList(parsed));
+  });
+}
+
+function finishPinSave(editor, e) {
+  const parsed = parseVerseList(editor.value, booksCacheObj);
+  pinnedVerses = pinsFromVerseItems(parsed.items);
   editor.style.display = "none";
   $("#pinned-verses-list").style.display = "table";
-  pinnedVerses = splitVerses(editor.value).map(t => makePinItem(t, booksCacheObj));
   updatePinnedRows(pinnedVerses);
   setPinnedVerses(pinnedVerses);
   e.target.closest(".action-btn").classList.add("hidden-action");
+  $('#verses-text-box button[data-key="clean"]').classList.add("hidden-action");
   $('#verses-text-box button[data-key="edit"]').classList.remove("hidden-action");
+  delete editor.dataset.cleaned;
+  showPinCleanNote("");
+}
+
+async function onReferenceSave(e) {
+  const editor = $("#pinned-verses-editor");
+  if (editor.dataset.cleaned === "1") {
+    finishPinSave(editor, e);
+    return;
+  }
+  await withPinCleanBusy(async () => {
+    const parsed = await rewriteEditorWithParser(true);
+    if (parsed.review.length) {
+      editor.dataset.cleaned = "1";
+      showPinCleanNote(summarizeVerseList(parsed) + " Click Save again to keep the remaining lines as written.");
+      return;
+    }
+    finishPinSave(editor, e);
+  });
 }
 
 function getAllVersesContent(numbers, view = primaryViewSelector) {
@@ -855,6 +973,9 @@ function addVersesBox(arrowCLs = "arrow-up") {
       <button type="button" class="action-btn hidden-action" data-key="save" title="Save">
         ${icons.save}
       </button>
+      <button type="button" class="action-btn hidden-action" data-key="clean" title="Clean pasted references (commas, new lines, Roman numerals, typos)">
+        ${icons.clean}
+      </button>
       <span class="fill"></span>
       <button type="submit" class="action-btn" data-key="add" title="Add new Verse [ Enter ] (second [ Enter ] to project)">
         ${icons.add}
@@ -862,6 +983,7 @@ function addVersesBox(arrowCLs = "arrow-up") {
     </div>
     <div class="info-text-content-wrapper">
       <textarea id="pinned-verses-editor" cols="14" rows="6" style="display: none"></textarea>
+      <p id="pin-clean-note"></p>
       <table id="pinned-verses-list">
        <colgroup>
           <col style="width: 25px" />

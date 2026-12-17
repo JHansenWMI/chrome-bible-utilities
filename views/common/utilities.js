@@ -146,14 +146,26 @@ function splitVerses(verses) {
 }
 
 function findBookText(book, booksCache) {
+  if (typeof booksCacheObj !== "undefined" && booksCacheObj && booksCacheObj.length) {
+    const found = findBook(book, booksCacheObj);
+    if (found && found.name) {
+      return found.name;
+    }
+  }
   book = latinizeText(book.toLowerCase());
   return booksCache.find(e => latinizeText(e.toLowerCase()).includes(book));
 }
 
 // Resolve a localized/partial book name to its entry in the books cache.
 function findBook(book, booksCacheObj) {
+  const raw = book;
   book = latinizeText(book.toLowerCase());
-  return booksCacheObj.find(e => e.name && latinizeText(e.name.toLowerCase()).includes(book));
+  const found = booksCacheObj.find(e => e.name && latinizeText(e.name.toLowerCase()).includes(book));
+  if (found) {
+    return found;
+  }
+  const key = typeof resolveBookKeyFromMap === "function" ? resolveBookKeyFromMap(raw) : undefined;
+  return key ? booksCacheObj.find(e => e.key === key) : undefined;
 }
 
 // Resolve a localized/partial book name to its USFM url key (e.g. "ioan" -> "JHN").
