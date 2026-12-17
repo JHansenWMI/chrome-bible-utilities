@@ -18,9 +18,17 @@ When building projector HTML, insert a line break before a verse whose number is
 
 Treat a `;` chapter or book jump as one present action, instead of separate pins.
 
+## Appearance switch
+
+Store `appearance` in `chrome.storage.local` (`system` default). Light/Dark keep `html.dark` and `color-scheme` in sync on bible.com; System leaves bible.com’s own theme alone.
+
+## Dark-mode Edit All
+
+Set dark-mode pin-editor and panel text fields to near-black `#1a1a1a` with off-white `#f9fafb` text and a `#555555` border so the field reads on the black panel.
+
 ## Pin list styles (dev)
 
-Change the pin-panel CSS (dark-mode editor first) until contrast and layout read clearly in chapel lighting.
+Further pin-panel CSS until contrast and layout read clearly in chapel lighting.
 
 ## WMI identity
 

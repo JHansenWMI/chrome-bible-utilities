@@ -12,6 +12,8 @@ for [Chrome extension to for Bible.com](README.md) by [@Matei Nicolae](https://n
 ## 2.24.1 (soon)
 
 - [x] 🖥️ Projected **non-adjacent verses** start on a **new line** (`Jn 1:2,4,6`); **adjacent** verses stay as one paragraph (`Jn 1:2,3,4`)
+- [x] 🌙 **Edit All** (and other panel text fields) in **dark mode** use a **near-black field** with **off-white text**, so the list is readable before you save
+- [x] 🌙 Toolbar popup **Appearance**: **System / Light / Dark** (System follows bible.com). Light or Dark force the bible.com page so you can test the pin editor without changing the computer theme
 
 ## 2.24.0 (soon)
 

@@ -21,6 +21,7 @@
       "js": [
         "views/icons/icons.js",
         "views/common/utilities.js",
+        "views/common/appearance.js",
         "views/common/tooltip/tooltip.js",
         "views/common/latinizeText.js",
         "views/common/bible-mappings.js",
