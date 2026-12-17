@@ -225,10 +225,11 @@ function getDisplayVerses(verses, displays) {
 }
 
 function getDisplayText({ references, versesInfo }) {
-  const versesContent = versesInfo.map(
-    ({ cls, verseNr, content }) =>
-      `<p class="verse ${cls}">${verseNr ? `<sup>${verseNr}</sup>&nbsp;` : ""}${content}</p>`
-  );
+  const breaks = verseDisplayBreaks(versesInfo);
+  const versesContent = versesInfo.map(({ cls, verseNr, content }, i) => {
+    const p = `<p class="verse ${cls}">${verseNr ? `<sup>${verseNr}</sup>&nbsp;` : ""}${content}</p>`;
+    return breaks[i] ? `<br class="verse-gap">\n${p}` : p;
+  });
 
   const reference = references.length ? `<h1 class="reference">${references.join(" ")}</h1> ` : "";
   return reference + versesContent.join("\n");

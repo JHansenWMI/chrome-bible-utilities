@@ -9,6 +9,10 @@ for [Chrome extension to for Bible.com](README.md) by [@Matei Nicolae](https://n
 <a href="https://paypal.me/mateinick" target="_blank"><img src="https://img.shields.io/badge/PayPal-00457C?style=for-the-badge&logo=paypal&logoColor=white" alt="PayPal" height="26"></a>
 <a href="https://github.com/sponsors/nmatei" target="_blank"><img src="https://img.shields.io/badge/Github_Sponsor-EA4AAA?style=for-the-badge&logo=githubsponsors&logoColor=white" alt="GitHub Sponsors" height="26"></a>
 
+## 2.24.1 (soon)
+
+- [x] 🖥️ Projected **non-adjacent verses** start on a **new line** (`Jn 1:2,4,6`); **adjacent** verses stay as one paragraph (`Jn 1:2,3,4`)
+
 ## 2.24.0 (soon)
 
 - [x] 🎨 This chapel copy is named **Project verses for WMI**, with a **WMI purple** icon, so it is easy to tell from the Chrome Web Store extension

@@ -116,6 +116,39 @@ function fillNumbers(from, to) {
   return numbers;
 }
 
+function verseNumberSpan(verseNr) {
+  const raw = String(verseNr || "").trim();
+  if (!raw) {
+    return null;
+  }
+  if (typeof parseGroupedVerseLabel === "function") {
+    const group = parseGroupedVerseLabel(raw);
+    if (group) {
+      return { start: group.from, end: group.to };
+    }
+  }
+  const m = raw.match(/^(\d+)(?:\s*-\s*(\d+))?/);
+  if (!m) {
+    return null;
+  }
+  const start = parseInt(m[1], 10);
+  const end = m[2] ? parseInt(m[2], 10) : start;
+  return { start, end };
+}
+
+function verseDisplayBreaks(versesInfo) {
+  const lastEnd = { false: null, true: null };
+  return (versesInfo || []).map(v => {
+    const span = verseNumberSpan(v && v.verseNr);
+    const stream = !!(v && v.parallel);
+    const gap = !!(span && lastEnd[stream] != null && span.start > lastEnd[stream] + 1);
+    if (span) {
+      lastEnd[stream] = span.end;
+    }
+    return gap;
+  });
+}
+
 function copyToClipboard(text) {
   navigator.clipboard.writeText(text);
 }
@@ -411,6 +444,8 @@ if (typeof module === "object" && typeof module.exports === "object") {
     searchVersesNrsRegExp,
     searchChapterNrRegExp,
     getSafeFrameUrl,
-    getLiveTextFrameUrl
+    getLiveTextFrameUrl,
+    verseNumberSpan,
+    verseDisplayBreaks
   };
 }
