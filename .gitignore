@@ -17,3 +17,6 @@ yarn-error.log
 
 # saved bible.com pages used by `npm run check-selectors` (see the update-selectors skill).
 test/integration/bible.com.content
+
+# Local unpacked copy (paths to Media / other Macs).
+scripts/deploy-unpacked.local.sh

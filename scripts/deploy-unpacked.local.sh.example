@@ -1,0 +1,15 @@
+#!/bin/sh
+# Copy the unpacked extension (manifest + views) to a folder you share with other Macs.
+# Copy this file to deploy-unpacked.local.sh and set DEST. That local file is gitignored.
+
+set -e
+REPO="$(cd "$(dirname "$0")/.." && pwd)"
+DEST="${UNPACKED_DEST:-/path/to/Project Verses for WMI}"
+
+mkdir -p "$DEST/views"
+rsync -a --delete --exclude .DS_Store "$REPO/views/" "$DEST/views/"
+rsync -a "$REPO/manifest.json" "$DEST/manifest.json"
+cp "$REPO/docs/install-unpacked.md" "$DEST/README.md"
+
+echo "Unpacked extension copied to: $DEST"
+echo "Load unpacked in Chrome from that folder, or rsync it onto another Mac."

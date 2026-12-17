@@ -25,11 +25,9 @@ Do this once per Chrome profile.
 
 Content scripts live in the bible.com page. Reloading the extension is not enough if that tab was already open; refresh the page too.
 
-## Put the update on GitHub (other Macs)
+## Put the update on GitHub (source)
 
-GitHub is the copy both Macs use. Do not copy or rsync this repo over the LAN.
-
-On the Mac that made the change:
+Keep the chapel git clone as the source of truth for code:
 
 ```bash
 cd /Users/fredchristian/dev/chrome-bible-utilities
@@ -39,16 +37,19 @@ git commit -m "describe the chapel change"
 git push origin
 ```
 
-On the other Mac (clone the same repo if it is not there yet, then):
+`origin` is this fork. `upstream` is Nicolae Matei’s repo. Pull `upstream` only when you want his updates merged into the fork.
+
+## Copy onto other Macs (unpacked folder)
+
+Chrome only needs `manifest.json` and `views/`. Refresh the share copy with the **gitignored** local script (paths stay off GitHub):
 
 ```bash
-cd /Users/fredchristian/dev/chrome-bible-utilities
-git pull origin
+scripts/deploy-unpacked.local.sh
 ```
 
-Then **Reload** the unpacked extension and refresh bible.com, same as above.
+If that file is missing, copy `scripts/deploy-unpacked.local.sh.example` to `scripts/deploy-unpacked.local.sh` and set the destination.
 
-`origin` is this fork. `upstream` is Nicolae Matei’s repo (`https://github.com/nmatei/chrome-bible-utilities.git`). Pull `upstream` only when you want his updates merged into the fork.
+Setup notes that travel with the copy: `docs/install-unpacked.md`. The other Mac can rsync that folder into a local `Extensions` directory, **Load unpacked** once, then rsync + Chrome **Reload** after each update. You do not need git or npm on that Mac.
 
 ## If two copies fight over bible.com
 
