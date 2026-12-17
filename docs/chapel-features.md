@@ -2,7 +2,8 @@
 
 Work on the JHansenWMI fork of chrome-bible-utilities, for chapel services.
 
-Deploy / reload: `docs/how-to-deploy-updates.md`.
+Deploy / reload: `docs/how-to-deploy-updates.md`.  
+Two copies: chapel unpacked **2.24.1** vs upstream contrib **2.25.0** — `docs/wmi-vs-upstream.md`.
 
 | Status | Feature |
 | --- | --- |
