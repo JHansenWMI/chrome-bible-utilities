@@ -1,8 +1,6 @@
 import { latinizeText } from "../../views/common/latinizeText";
 import {
   parseVerseList,
-  applyBookChoices,
-  buildBookChoiceRequest,
   summarizeVerseList,
   normalizeBookQuery,
   getVerseBooks,
@@ -14,10 +12,6 @@ global["latinizeText"] = latinizeText;
 
 function texts(raw: string, books?: { key: string; name: string }[]) {
   return parseVerseList(raw, books).items.map(i => i.text);
-}
-
-function statuses(raw: string) {
-  return parseVerseList(raw).items.map(i => i.status);
 }
 
 describe("normalizeBookQuery", () => {
@@ -42,7 +36,9 @@ describe("parseVerseList formats", () => {
     ["III John 2", ["3 Jn 2"]],
     ["1 Cor. 13:4-7", ["1 Cor 13:4-7"]],
     ["Gen. 1:1", ["Gen 1:1"]],
-    ["Gensis 1:1", ["Gen 1:1"]],
+    ["Gensis 1:1", ["Gensis 1:1"]],
+    ["Ep 4:4", ["Eph 4:4"]],
+    ["Eph 4:4-5", ["Eph 4:4-5"]],
     ["Jn 3:16", ["Jn 3:16"]],
     ["Joh 3:16", ["Jn 3:16"]],
     ["JHN 3:16", ["Jn 3:16"]],
@@ -67,9 +63,9 @@ describe("parseVerseList formats", () => {
     ["John 3:16 and Romans 8:28", ["Jn 3:16", "Rom 8:28"]],
     ["1. John 3:16\n2. Romans 8:28", ["Jn 3:16", "Rom 8:28"]],
     ["• John 3:16\n- Romans 8:28", ["Jn 3:16", "Rom 8:28"]],
-    ["Isiah 6:8", ["Isa 6:8"]],
-    ["Mathew 5:3", ["Matt 5:3"]],
-    ["Pslam 23:1", ["Ps 23:1"]],
+    ["Isiah 6:8", ["Isiah 6:8"]],
+    ["Mathew 5:3", ["Mathew 5:3"]],
+    ["Pslam 23:1", ["Pslam 23:1"]],
     ["John 3:16a", ["Jn 3:16"]],
     ["Tit 2:11–12", ["Tit 2:11-12"]]
   ];
@@ -94,10 +90,10 @@ II Tim 1:7`;
     ]);
   });
 
-  test("ambiguous unnumbered Corinthians stays for review", () => {
+  test("unnumbered Corinthians takes the first prefix/substring match", () => {
     const parsed = parseVerseList("Cor 13:4");
-    expect(parsed.items[0].status).toBe("review");
-    expect(parsed.items[0].candidates.map(c => c.key).sort()).toEqual(["1CO", "2CO"]);
+    expect(parsed.items[0].status).toBe("ok");
+    expect(parsed.items[0].text).toBe("1 Cor 13:4");
   });
 
   test("parses the loaded version's book names into standard abbreviations", () => {
@@ -119,7 +115,6 @@ II Tim 1:7`;
     const first = parseVerseList("I Cor. 13:4-7, Jn 3:16, Gensis 1:1");
     const second = parseVerseList(first.cleanText);
     expect(second.cleanText).toBe(first.cleanText);
-    expect(statuses(second.cleanText).every(s => s === "ok")).toBe(true);
   });
 
   test("pins get USFM keys", () => {
@@ -148,37 +143,10 @@ describe("pinVerseNumbers", () => {
   });
 });
 
-describe("TypeSafe book choice helpers", () => {
-  test("buildBookChoiceRequest asks about review items only", () => {
-    const parsed = parseVerseList("Cor 13:4\nJohn 3:16");
-    const body = buildBookChoiceRequest("Cor 13:4\nJohn 3:16", parsed.items);
-    expect(body).toBeTruthy();
-    expect(Object.keys(body.questions)).toEqual(["b0"]);
-    expect(body.questions.b0.type).toBe("choice");
-    expect(body.questions.b0.criteria["1CO"]).toBe("1 Corinthians");
-    expect(body.questions.b0.criteria.none).toBeTruthy();
-    expect(parsed.items[0].askId).toBe("b0");
-  });
-
-  test("applyBookChoices writes the chosen book", () => {
-    const parsed = parseVerseList("Cor 13:4");
-    buildBookChoiceRequest("Cor 13:4", parsed.items);
-    const applied = applyBookChoices(parsed.items, { b0: { choice: "1CO", confidence: 0.9 } }, []);
-    expect(applied.items[0].status).toBe("ok");
-    expect(applied.items[0].text).toBe("1 Cor 13:4");
-    expect(applied.review).toEqual([]);
-  });
-
-  test("low confidence leaves the line for review", () => {
-    const parsed = parseVerseList("Cor 13:4");
-    buildBookChoiceRequest("Cor 13:4", parsed.items);
-    const applied = applyBookChoices(parsed.items, { b0: { choice: "1CO", confidence: 0.2 } }, []);
-    expect(applied.items[0].status).toBe("review");
-  });
-
-  test("summarizeVerseList mentions leftovers", () => {
-    const parsed = parseVerseList("Cor 13:4\nJohn 3:16");
+describe("summarizeVerseList", () => {
+  test("mentions lines kept as written", () => {
+    const parsed = parseVerseList("Opening hymn\nJohn 3:16");
     expect(summarizeVerseList(parsed)).toMatch(/1 reference/);
-    expect(summarizeVerseList(parsed)).toMatch(/still needs a look/);
+    expect(summarizeVerseList(parsed)).toMatch(/kept as written/);
   });
 });

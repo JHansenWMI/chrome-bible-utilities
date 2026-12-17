@@ -1,9 +1,10 @@
 /**
  * Turn a pasted list of Bible references (commas, new lines, Roman numerals,
- * abbreviations, light typos) into one pin-ready line per reference.
+ * abbreviations, ranges) into one pin-ready line per reference.
  *
- * Book names that stay ambiguous are left as status "review" with candidate
- * books so an optional TypeSafe Choice can pick among them.
+ * Book matching is the same as Add Ref's search: two characters minimum,
+ * prefix of the name first, then substring, then bible-books.json
+ * abbrev/alias. Unmatched lines stay as typed (status "custom").
  */
 
 const VERSE_PARSER_DASHES = /[‐-―−]/g;
@@ -23,7 +24,7 @@ function bookPinLabel(rec) {
 }
 
 function resolveBookKeyFromMap(book) {
-  const resolved = resolveBook(String(book || ""), getCatalog([]));
+  const resolved = resolveBookFromCatalog(String(book || ""), getCatalog([]));
   return resolved && resolved.status === "ok" ? resolved.key : undefined;
 }
 
@@ -77,42 +78,54 @@ function uniqueByKey(recs) {
   return out;
 }
 
-function preferUnnumbered(hits, q) {
-  const unique = uniqueByKey(hits);
-  if (unique.length <= 1) {
-    return unique;
-  }
-  if (!q.num) {
-    const plain = unique.filter(r => !r.num);
-    if (plain.length === 1) {
-      return plain;
-    }
-  }
-  return unique;
+function formText(form) {
+  return form.num ? form.num + " " + form.stem : form.stem;
 }
 
-function levenshtein(a, b) {
-  a = String(a || "");
-  b = String(b || "");
-  const al = a.length;
-  const bl = b.length;
-  const d = Array.from({ length: al + 1 }, () => new Array(bl + 1).fill(0));
-  for (let i = 0; i <= al; i++) {
-    d[i][0] = i;
+function formPrefixMatch(form, rec, q, n) {
+  if (!formMatchesQuery(form, rec, q)) {
+    return false;
   }
-  for (let j = 0; j <= bl; j++) {
-    d[0][j] = j;
+  const full = formText(form);
+  return full.startsWith(n) || (!!q.stem && form.stem.startsWith(q.stem));
+}
+
+function formSubstringMatch(form, rec, q, n) {
+  if (!formMatchesQuery(form, rec, q)) {
+    return false;
   }
-  for (let i = 1; i <= al; i++) {
-    for (let j = 1; j <= bl; j++) {
-      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
-      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + cost);
-      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) {
-        d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+  const full = formText(form);
+  return full.includes(n) || (!!q.stem && form.stem.includes(q.stem));
+}
+
+function resolveBookFromCatalog(bookRaw, catalog) {
+  const n = normalizeBookQuery(bookRaw);
+  if (!n || n.replace(/\s/g, "").length < 2) {
+    return { status: "custom" };
+  }
+  const q = splitNum(n);
+  const prefix = (catalog || []).find(rec => rec.forms.some(form => formPrefixMatch(form, rec, q, n)));
+  if (prefix) {
+    return { status: "ok", key: prefix.key, rec: prefix };
+  }
+  const sub = (catalog || []).find(rec => rec.forms.some(form => formSubstringMatch(form, rec, q, n)));
+  if (sub) {
+    return { status: "ok", key: sub.key, rec: sub };
+  }
+  return { status: "custom" };
+}
+
+function resolveBook(bookRaw, catalog, booksCacheObj) {
+  if (typeof findBook === "function" && booksCacheObj && booksCacheObj.length) {
+    const found = findBook(bookRaw, booksCacheObj);
+    if (found && found.key) {
+      const rec = (catalog || []).find(r => r.key === found.key);
+      if (rec) {
+        return { status: "ok", key: rec.key, rec };
       }
     }
   }
-  return d[al][bl];
+  return resolveBookFromCatalog(bookRaw, catalog);
 }
 
 function getCatalog(booksCacheObj) {
@@ -165,89 +178,6 @@ function formMatchesQuery(form, rec, q) {
     return false;
   }
   return true;
-}
-
-function resolveBook(bookRaw, catalog) {
-  const n = normalizeBookQuery(bookRaw);
-  const q = splitNum(n);
-  if (!q.stem) {
-    return { status: "review", candidates: [] };
-  }
-
-  const exact = [];
-  catalog.forEach(rec => {
-    rec.forms.forEach(form => {
-      if (!formMatchesQuery(form, rec, q)) {
-        return;
-      }
-      const full = form.num ? form.num + " " + form.stem : form.stem;
-      if (n === full || q.stem === form.stem) {
-        exact.push(rec);
-      }
-    });
-  });
-  const uniqueExact = preferUnnumbered(exact, q);
-  if (uniqueExact.length === 1) {
-    return { status: "ok", key: uniqueExact[0].key, rec: uniqueExact[0] };
-  }
-  if (uniqueExact.length > 1) {
-    return { status: "review", candidates: uniqueExact.slice(0, 5) };
-  }
-
-  if (q.stem.length >= 3) {
-    const pref = [];
-    catalog.forEach(rec => {
-      rec.forms.forEach(form => {
-        if (!formMatchesQuery(form, rec, q) || form.stem.length < 2) {
-          return;
-        }
-        const hit = q.stem.length >= 3 && form.stem.startsWith(q.stem);
-        if (hit) {
-          pref.push(rec);
-        }
-      });
-    });
-    const uniquePref = preferUnnumbered(pref, q);
-    if (uniquePref.length === 1) {
-      return { status: "ok", key: uniquePref[0].key, rec: uniquePref[0] };
-    }
-    if (uniquePref.length > 1) {
-      return { status: "review", candidates: uniquePref.slice(0, 5) };
-    }
-  }
-
-  const max = q.stem.length < 4 ? 0 : q.stem.length < 7 ? 1 : 2;
-  const scored = catalog
-    .map(rec => {
-      let best = Infinity;
-      rec.forms.forEach(form => {
-        if (!formMatchesQuery(form, rec, q)) {
-          return;
-        }
-        const d = levenshtein(q.stem, form.stem);
-        if (d < best) {
-          best = d;
-        }
-      });
-      return { rec, d: best };
-    })
-    .filter(s => s.d < Infinity)
-    .sort((a, b) => a.d - b.d);
-
-  const close = scored.filter(s => s.d <= max);
-  const uniqueClose = preferUnnumbered(
-    close.map(s => s.rec),
-    q
-  );
-  if (uniqueClose.length === 1 && close[0] && close[0].d <= max) {
-    return { status: "ok", key: uniqueClose[0].key, rec: uniqueClose[0] };
-  }
-
-  const pool = (close.length ? close : scored.filter(s => s.d <= max + 1)).slice(0, 5);
-  return {
-    status: "review",
-    candidates: uniqueByKey(pool.map(s => s.rec))
-  };
 }
 
 function formatSpansText(spans) {
@@ -470,7 +400,7 @@ function parseVerseList(raw, booksCacheObj) {
             source: piece,
             text: piece,
             key: null,
-            status: "review",
+            status: "custom",
             note: "Missing book",
             bookRaw: "",
             chapter: null,
@@ -500,7 +430,7 @@ function parseVerseList(raw, booksCacheObj) {
             source: piece,
             text: piece,
             key: null,
-            status: "review",
+            status: "custom",
             note: "Missing book",
             bookRaw: "",
             chapter: kind.chapter,
@@ -512,14 +442,30 @@ function parseVerseList(raw, booksCacheObj) {
         return;
       }
       if (kind.type === "ref") {
-        const resolved = resolveBook(kind.bookRaw, catalog);
+        const resolved = resolveBook(kind.bookRaw, catalog, booksCacheObj);
         flushCtx(ctx, items);
+        if (resolved.status !== "ok" || !resolved.key || !resolved.rec) {
+          ctx = null;
+          items.push({
+            source: piece,
+            text: piece,
+            key: null,
+            status: "custom",
+            note: "",
+            bookRaw: kind.bookRaw,
+            chapter: kind.chapter,
+            verse: kind.spans[0] ? kind.spans[0].verse : null,
+            to: kind.spans[0] && kind.spans[0].to !== kind.spans[0].verse ? kind.spans[0].to : null,
+            candidates: []
+          });
+          return;
+        }
         ctx = {
           key: resolved.key,
           rec: resolved.rec,
-          status: resolved.status,
-          note: resolved.note || "",
-          candidates: resolved.candidates || (resolved.rec ? [resolved.rec] : []),
+          status: "ok",
+          note: "",
+          candidates: [resolved.rec],
           bookRaw: kind.bookRaw,
           chapter: kind.chapter,
           spans: kind.spans,
@@ -533,7 +479,7 @@ function parseVerseList(raw, booksCacheObj) {
         source: kind.text || piece,
         text: kind.text || piece,
         key: null,
-        status: kind.type === "review" ? "review" : "custom",
+        status: "custom",
         note: "",
         bookRaw: "",
         chapter: null,
@@ -547,94 +493,23 @@ function parseVerseList(raw, booksCacheObj) {
   return verseListResult(items);
 }
 
-function buildBookChoiceRequest(raw, items) {
-  const pending = [];
-  (items || []).forEach(item => {
-    if (item.status !== "review" || !item.candidates || !item.candidates.length) {
-      return;
-    }
-    const askId = "b" + pending.length;
-    item.askId = askId;
-    pending.push(item);
-  });
-  if (!pending.length) {
-    return null;
-  }
-  const questions = {};
-  pending.forEach((item, idx) => {
-    const criteria = {};
-    item.candidates.forEach(c => {
-      criteria[c.key] = c.name;
-    });
-    criteria.none = "This fragment is not one of these Bible books.";
-    questions[item.askId] = {
-      type: "choice",
-      instructions:
-        "Which Bible book does `items[" +
-        idx +
-        "].text` refer to in this pastor's verse list? Choose none if it is not one of the listed books.",
-      criteria
-    };
-  });
-  return {
-    model: "jev-latest",
-    state: {
-      list: String(raw || "").slice(0, 4000),
-      items: pending.map(item => ({
-        text: item.source,
-        choices: item.candidates.map(c => c.name)
-      }))
-    },
-    questions
-  };
-}
-
-function applyBookChoices(items, answers, booksCacheObj, minConfidence) {
-  minConfidence = minConfidence == null ? 0.5 : minConfidence;
-  const catalog = getCatalog(booksCacheObj);
-  const next = (items || []).map(item => {
-    if (!item.askId || !answers || !answers[item.askId]) {
-      return item;
-    }
-    const answer = answers[item.askId];
-    if (!answer || answer.choice === "none" || (answer.confidence != null && answer.confidence < minConfidence)) {
-      return item;
-    }
-    const rec = catalog.find(r => r.key === answer.choice);
-    if (!rec) {
-      return item;
-    }
-    return {
-      ...item,
-      key: rec.key,
-      status: "ok",
-      note: "",
-      text:
-        item.spans && item.spans.length
-          ? formatVerseListText(bookPinLabel(rec), item.chapter, item.spans)
-          : formatVerseRefText(bookPinLabel(rec), item.chapter, item.verse, item.to)
-    };
-  });
-  return verseListResult(next);
-}
-
 function summarizeVerseList(parsed) {
   const items = (parsed && parsed.items) || [];
   const n = items.filter(i => i.status === "ok").length;
-  const r = ((parsed && parsed.review) || []).length;
   const c = items.filter(i => i.status === "custom").length;
   const refs = n + " reference" + (n === 1 ? "" : "s");
-  if (!r && !c) {
+  if (!c) {
     return "Cleaned " + refs + ".";
   }
-  const bits = ["Cleaned " + refs];
-  if (r) {
-    bits.push(r + " still need" + (r === 1 ? "s" : "") + " a look: " + parsed.review.map(i => i.source).join("; "));
-  }
-  if (c) {
-    bits.push(c + " other line" + (c === 1 ? "" : "s") + " kept as written");
-  }
-  return bits.join(". ") + ".";
+  return (
+    "Cleaned " +
+    refs +
+    ". " +
+    c +
+    " other line" +
+    (c === 1 ? "" : "s") +
+    " kept as written."
+  );
 }
 
 if (typeof globalThis === "object") {
@@ -645,8 +520,6 @@ if (typeof globalThis === "object") {
 if (typeof module === "object" && typeof module.exports === "object") {
   module.exports = {
     parseVerseList,
-    buildBookChoiceRequest,
-    applyBookChoices,
     verseListResult,
     summarizeVerseList,
     formatVerseRefText,

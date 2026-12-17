@@ -145,6 +145,33 @@ function splitVerses(verses) {
     .filter(v => v);
 }
 
+function bookQueryText(book) {
+  return latinizeText(String(book || "").toLowerCase()).trim();
+}
+
+function bookQueryReady(query) {
+  return query.replace(/\s/g, "").length >= 2;
+}
+
+// Prefix match first, then substring. No match until two characters are typed.
+function findMatchingBook(query, items, getName) {
+  const q = bookQueryText(query);
+  if (!items || !items.length || !bookQueryReady(q)) {
+    return undefined;
+  }
+  const prefix = items.find(item => {
+    const name = latinizeText(String(getName(item) || "").toLowerCase());
+    return name.startsWith(q);
+  });
+  if (prefix) {
+    return prefix;
+  }
+  return items.find(item => {
+    const name = latinizeText(String(getName(item) || "").toLowerCase());
+    return name.includes(q);
+  });
+}
+
 function findBookText(book, booksCache) {
   if (typeof booksCacheObj !== "undefined" && booksCacheObj && booksCacheObj.length) {
     const found = findBook(book, booksCacheObj);
@@ -152,20 +179,20 @@ function findBookText(book, booksCache) {
       return found.name;
     }
   }
-  book = latinizeText(book.toLowerCase());
-  return booksCache.find(e => latinizeText(e.toLowerCase()).includes(book));
+  return findMatchingBook(book, booksCache, e => e);
 }
 
 // Resolve a localized/partial book name to its entry in the books cache.
 function findBook(book, booksCacheObj) {
-  const raw = book;
-  book = latinizeText(book.toLowerCase());
-  const found = booksCacheObj.find(e => e.name && latinizeText(e.name.toLowerCase()).includes(book));
+  const found = findMatchingBook(book, booksCacheObj, e => e && e.name);
   if (found) {
     return found;
   }
-  const key = typeof resolveBookKeyFromMap === "function" ? resolveBookKeyFromMap(raw) : undefined;
-  return key ? booksCacheObj.find(e => e.key === key) : undefined;
+  if (!bookQueryReady(bookQueryText(book))) {
+    return undefined;
+  }
+  const key = typeof resolveBookKeyFromMap === "function" ? resolveBookKeyFromMap(book) : undefined;
+  return key && booksCacheObj ? booksCacheObj.find(e => e.key === key) : undefined;
 }
 
 // Resolve a localized/partial book name to its USFM url key (e.g. "ioan" -> "JHN").
@@ -374,6 +401,7 @@ if (typeof module === "object" && typeof module.exports === "object") {
     findBookText,
     findBook,
     findBookKey,
+    findMatchingBook,
     limitChapter,
     makePinItem,
     displayPinText,

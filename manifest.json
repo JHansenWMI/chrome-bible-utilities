@@ -13,8 +13,7 @@
   "permissions": ["activeTab", "tabs", "storage"],
   "host_permissions": [
     "https://www.bible.com/bible*",
-    "https://www.bible.com/*/bible*",
-    "https://api.typesafe.ai/*"
+    "https://www.bible.com/*/bible*"
   ],
   "content_scripts": [
     {

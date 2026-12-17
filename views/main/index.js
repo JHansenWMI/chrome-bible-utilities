@@ -680,9 +680,7 @@ async function initEvents() {
 }
 
 function findBookEl(book) {
-  const bookListItems = getBooks();
-  book = latinizeText(book.toLowerCase());
-  return bookListItems.find(e => latinizeText(e.innerText.toLowerCase()).includes(book));
+  return findMatchingBook(book, getBooks(), e => e.innerText);
 }
 
 async function bookArrowExpandAndCollapse() {

@@ -181,12 +181,6 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
       sendResponse({ status: 200 });
       break;
     }
-    case "typesafeSystemOne": {
-      typesafeSystemOne(request.payload && request.payload.body).then(sendResponse, error => {
-        sendResponse({ error: error.message });
-      });
-      return true;
-    }
     case "updateSlideSelection": {
       const { windowIndex } = request.payload;
       const key = projectorStorageKey + (windowIndex === 1 ? "" : windowIndex);
@@ -228,32 +222,6 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     }
   }
 });
-
-async function typesafeSystemOne(body) {
-  if (!body || typeof body !== "object") {
-    return { error: "missing request body" };
-  }
-  const { typesafeApiKey } = await chrome.storage.local.get("typesafeApiKey");
-  if (!typesafeApiKey) {
-    return { missingKey: true };
-  }
-  const res = await fetch("https://api.typesafe.ai/v1/systemone", {
-    method: "POST",
-    headers: {
-      Authorization: "Bearer " + typesafeApiKey,
-      "Content-Type": "application/json"
-    },
-    body: JSON.stringify(body)
-  });
-  if (res.status === 401 || res.status === 403) {
-    return { unauthorized: true };
-  }
-  if (!res.ok) {
-    const detail = await res.text();
-    return { error: detail || "TypeSafe request failed" };
-  }
-  return { ok: true, data: await res.json() };
-}
 
 // Allow external extensions to project (updateText / updateFrame).
 // Handled here (not in the projector page) so a missing projection window can be opened first.

@@ -81,7 +81,7 @@ function getHelpContent() {
             </li>
             <li>
               <strong class="key-code example-btn">${icons.clean}</strong>
-              <strong>Clean</strong> a pasted list (commas, new lines, Roman numerals, typos) into one reference per line
+              <strong>Clean</strong> a pasted list (commas, new lines, Roman numerals) into standard abbreviations; unmatched lines stay as typed
             </li>
             <li>
               <strong class="key-code example-btn">${icons.add}</strong>

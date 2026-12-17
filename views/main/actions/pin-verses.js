@@ -395,12 +395,17 @@ function onReferenceSubmit(preview) {
   const input = $("#pin-add-verse");
   let value = cleanSpaces(normalizeDashes(input.value));
   value = getSearchShortcuts(value);
-  let newVerses = splitVerses(value).map(v => improveReference(v, booksCache));
-  if (!newVerses.length) {
+  if (!value) {
     return;
   }
-  newVerses = fixSplitedRefereces(newVerses);
-  const newPins = newVerses.map(t => makePinItem(t, booksCacheObj));
+  const parsed = parseVerseList(value, booksCacheObj);
+  const newPins = parsed.items.filter(item => item.status === "ok" && item.key).map(item => ({
+    text: item.text,
+    key: item.key
+  }));
+  if (!newPins.length) {
+    return;
+  }
   const editor = $("#pinned-verses-editor");
   if (editor.style.display !== "none") {
     pinnedVerses = splitVerses(editor.value).map(t => makePinItem(t, booksCacheObj));
@@ -466,7 +471,7 @@ function onReferenceEdit(e) {
 
 function pinsFromVerseItems(items) {
   return items.map(item => {
-    if (item.key && item.status !== "review") {
+    if (item.key && item.status === "ok") {
       return { text: item.text, key: item.key };
     }
     return makePinItem(item.text, booksCacheObj);
@@ -494,54 +499,9 @@ async function withPinCleanBusy(fn) {
   }
 }
 
-async function maybeAskTypeSafe(raw, parsed) {
-  const body = buildBookChoiceRequest(raw, parsed.items);
-  if (!body) {
-    return parsed;
-  }
-  let result = await chrome.runtime.sendMessage({
-    action: "typesafeSystemOne",
-    payload: { body }
-  });
-  if (result && result.missingKey) {
-    const add = await simpleConfirm(
-      "Some book names are still unclear. A TypeSafe API key can pick the right book from the likely matches.",
-      { cancel: "Skip", ok: "Add key", focus: "yes", title: "Clean references" }
-    );
-    if (!add) {
-      return parsed;
-    }
-    const key = await simplePrompt("TypeSafe API key (stored only on this computer)", "", "ts_...");
-    if (!key || !key.trim()) {
-      return parsed;
-    }
-    await chrome.storage.local.set({ typesafeApiKey: key.trim() });
-    result = await chrome.runtime.sendMessage({
-      action: "typesafeSystemOne",
-      payload: { body }
-    });
-  }
-  if (result && result.unauthorized) {
-    await chrome.storage.local.remove("typesafeApiKey");
-    await simpleAlert("That TypeSafe key was not accepted. The list was cleaned without it.");
-    return parsed;
-  }
-  if (!result || !result.ok || !result.data || !result.data.answers) {
-    if (result && result.error) {
-      showPinCleanNote("Cleaned locally. TypeSafe could not finish: " + String(result.error).slice(0, 160));
-    }
-    return parsed;
-  }
-  return applyBookChoices(parsed.items, result.data.answers, booksCacheObj);
-}
-
-async function rewriteEditorWithParser(askAi) {
+function rewriteEditorWithParser() {
   const editor = $("#pinned-verses-editor");
-  const raw = editor.value;
-  let parsed = parseVerseList(raw, booksCacheObj);
-  if (askAi) {
-    parsed = await maybeAskTypeSafe(raw, parsed);
-  }
+  const parsed = parseVerseList(editor.value, booksCacheObj);
   editor.value = parsed.cleanText;
   showPinCleanNote(summarizeVerseList(parsed));
   return parsed;
@@ -549,7 +509,7 @@ async function rewriteEditorWithParser(askAi) {
 
 async function onReferenceClean() {
   await withPinCleanBusy(async () => {
-    const parsed = await rewriteEditorWithParser(true);
+    const parsed = rewriteEditorWithParser();
     $("#pinned-verses-editor").dataset.cleaned = "1";
     showPinCleanNote(summarizeVerseList(parsed));
   });
@@ -571,17 +531,8 @@ function finishPinSave(editor, e) {
 
 async function onReferenceSave(e) {
   const editor = $("#pinned-verses-editor");
-  if (editor.dataset.cleaned === "1") {
-    finishPinSave(editor, e);
-    return;
-  }
   await withPinCleanBusy(async () => {
-    const parsed = await rewriteEditorWithParser(true);
-    if (parsed.review.length) {
-      editor.dataset.cleaned = "1";
-      showPinCleanNote(summarizeVerseList(parsed) + " Click Save again to keep the remaining lines as written.");
-      return;
-    }
+    rewriteEditorWithParser();
     finishPinSave(editor, e);
   });
 }
