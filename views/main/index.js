@@ -349,10 +349,14 @@ async function doSelectVerses(verseNumber, isParallel, wasProjected, multiSelect
     views.reverse();
   }
 
-  let numbers = [verseNumber];
-
-  if (bulkSelect) {
-    numbers = getBulkNumbers(verseNumber, isParallel, selectedVersesNr);
+  let numbers;
+  if (Array.isArray(verseNumber)) {
+    numbers = verseNumber.map(n => parseInt(n, 10)).filter(n => n > 0);
+  } else {
+    numbers = [verseNumber];
+    if (bulkSelect) {
+      numbers = getBulkNumbers(verseNumber, isParallel, selectedVersesNr);
+    }
   }
 
   const parallelEnabled = hasParallelView();
@@ -554,11 +558,13 @@ function onReferenceRequest(request) {
   if (focused && request.project !== false) {
     openPinReference(focused).then(async ({ match }) => {
       focused.classList.remove("focus");
-      if (request.shiftKey && match && match.to) {
+      if (request.shiftKey && match && match.to && !(match.numbers && match.numbers.length)) {
         await doSelectVerses(match.to, false, false, false, true);
         if (request.altKey) {
           await bringTabToFront();
         }
+      } else if (request.altKey) {
+        await bringTabToFront();
       }
     });
   }
@@ -750,7 +756,9 @@ async function waitAndSelectVerse(match, title, project = true) {
     return true;
   }
 
-  const selectedVerses = await doSelectVerses(parseInt(verse), false, false, false);
+  const numbers =
+    match.numbers && match.numbers.length ? match.numbers : [parseInt(verse, 10)];
+  const selectedVerses = await doSelectVerses(numbers, false, false, false);
   if (selectedVerses && selectedVerses.length) {
     await backgroundSleep(100);
     selectedVerses[0].scrollIntoViewIfNeeded(true);
@@ -820,7 +828,7 @@ async function checkAutoProject() {
     let selected;
     try {
       selected = await waitAndSelectVerse(match, title);
-      if (selected && match.range && match.to) {
+      if (selected && match.range && match.to && !(match.numbers && match.numbers.length)) {
         await doSelectVerses(match.to, false, false, false, true);
       }
     } finally {

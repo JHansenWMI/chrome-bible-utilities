@@ -8,7 +8,11 @@ Parse the paste against `views/common/bible-books.json` (USFM key, English name,
 
 ## Present up to four verses
 
-When a pin opens, collect its verse numbers from the range or list, keep at most the first four, and send that set through the same multi-select + projector path ⌘-click already uses.
+When a same-chapter pin opens, collect verse numbers from its range or comma list (stop at `;`), keep at most the first four, and select that set in one present. Later chapter or book after `;` stays another pin.
+
+## Present across chapters (later)
+
+Treat a `;` chapter or book jump as one present action, instead of separate pins.
 
 ## Pin list styles (dev)
 

@@ -6,7 +6,8 @@ import {
   summarizeVerseList,
   normalizeBookQuery,
   getVerseBooks,
-  resolveBookKeyFromMap
+  resolveBookKeyFromMap,
+  pinVerseNumbers
 } from "../../views/common/verse-list-parser";
 
 global["latinizeText"] = latinizeText;
@@ -46,11 +47,16 @@ describe("parseVerseList formats", () => {
     ["Joh 3:16", ["Jn 3:16"]],
     ["JHN 3:16", ["Jn 3:16"]],
     ["John 3:16, 17, 18-20", ["Jn 3:16-20"]],
-    ["John 3:16, 18", ["Jn 3:16", "Jn 3:18"]],
+    ["John 3:16, 18", ["Jn 3:16,18"]],
+    ["Jn 3:4-6", ["Jn 3:4-6"]],
+    ["Jn 3:4,5,6", ["Jn 3:4-6"]],
+    ["Jn 3:4,6", ["Jn 3:4,6"]],
+    ["Jn 3:4,6; 4:7", ["Jn 3:4,6", "Jn 4:7"]],
+    ["Jn 3:4; Mat 4:1", ["Jn 3:4", "Matt 4:1"]],
     ["Psalm 23", ["Ps 23"]],
     ["Ps 23:1-6", ["Ps 23:1-6"]],
     ["Matt 5.3-10", ["Matt 5:3-10"]],
-    ["Matthew 5:3, 5, 7", ["Matt 5:3", "Matt 5:5", "Matt 5:7"]],
+    ["Matthew 5:3, 5, 7", ["Matt 5:3,5,7"]],
     ["Philippians 4:6-7; 4:13", ["Phil 4:6-7", "Phil 4:13"]],
     ["1st Corinthians 13", ["1 Cor 13"]],
     ["Song of Songs 2:1", ["Song 2:1"]],
@@ -119,6 +125,26 @@ II Tim 1:7`;
   test("pins get USFM keys", () => {
     const parsed = parseVerseList("Jn 3:16, II Kings 5:1-14");
     expect(parsed.items.map(i => i.key)).toEqual(["JHN", "2KI"]);
+  });
+});
+
+describe("pinVerseNumbers", () => {
+  const cases: Array<[string, number[]]> = [
+    ["Jn 3:4-6", [4, 5, 6]],
+    ["Jn 3:4,5,6", [4, 5, 6]],
+    ["Jn 3:4,6", [4, 6]],
+    ["Jn 3:4,6; 4:7", [4, 6]],
+    ["Jn 3:4; Mat 4:1", [4]],
+    ["Jn 3:1-20", [1, 2, 3, 4]],
+    ["Jn 3:4", [4]],
+    ["Ps 23", []],
+    ["Matt 5:3,5,7", [3, 5, 7]],
+    ["Jn 3:8,4-6", [8, 4, 5, 6]],
+    ["Jn 3:4-6,8,10", [4, 5, 6, 8]]
+  ];
+
+  test.each(cases)("%j -> %j", (raw, expected) => {
+    expect(pinVerseNumbers(raw)).toEqual(expected);
   });
 });
 

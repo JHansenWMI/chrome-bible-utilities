@@ -250,17 +250,61 @@ function resolveBook(bookRaw, catalog) {
   };
 }
 
-function formatVerseRefText(name, chapter, verse, to) {
+function formatSpansText(spans) {
+  return (spans || [])
+    .map(sp => (sp.to && sp.to !== sp.verse ? sp.verse + "-" + sp.to : String(sp.verse)))
+    .join(",");
+}
+
+function formatVerseListText(name, chapter, spans) {
   if (!name || !chapter) {
     return name || "";
   }
-  if (!verse) {
+  const tail = formatSpansText(spans);
+  if (!tail) {
     return name + " " + chapter;
   }
-  if (to && to !== verse) {
-    return name + " " + chapter + ":" + verse + "-" + to;
+  return name + " " + chapter + ":" + tail;
+}
+
+function formatVerseRefText(name, chapter, verse, to) {
+  const spans = verse ? [{ verse, to: to || verse }] : [];
+  return formatVerseListText(name, chapter, spans);
+}
+
+/**
+ * Verse numbers to present from a same-chapter pin (ranges and comma lists).
+ * Stops at `;` so a later chapter or book is a separate pin.
+ * @param {String} text
+ * @param {Number} [limit=4]
+ * @returns {Number[]}
+ */
+function pinVerseNumbers(text, limit) {
+  limit = limit == null ? 4 : limit;
+  const raw = String(text || "");
+  const sameChapter = raw.split(";")[0];
+  const colon = sameChapter.lastIndexOf(":");
+  if (colon < 0 || limit <= 0) {
+    return [];
   }
-  return name + " " + chapter + ":" + verse;
+  const tail = sameChapter.slice(colon + 1);
+  const numbers = [];
+  const re = /(\d+)(?:\s*-\s*(\d+))?/g;
+  let m;
+  while ((m = re.exec(tail)) && numbers.length < limit) {
+    const a = parseInt(m[1], 10);
+    const b = m[2] ? parseInt(m[2], 10) : a;
+    const step = b >= a ? 1 : -1;
+    for (let n = a; step > 0 ? n <= b : n >= b; n += step) {
+      if (numbers.indexOf(n) === -1) {
+        numbers.push(n);
+      }
+      if (numbers.length >= limit) {
+        break;
+      }
+    }
+  }
+  return numbers;
 }
 
 function mergeSpans(spans) {
@@ -365,10 +409,16 @@ function classifyPiece(raw) {
   };
 }
 
-function makeItem(ctx, chapter, verse, to) {
+function makeItem(ctx, chapter, spans) {
   const name = ctx.rec ? bookPinLabel(ctx.rec) : ctx.bookRaw;
   const hasBook = !!(ctx.key && ctx.rec);
-  const text = hasBook ? formatVerseRefText(name, chapter, verse, to) : formatVerseRefText(ctx.bookRaw || ctx.source, chapter, verse, to) || ctx.source;
+  const merged = spans || [];
+  const first = merged[0];
+  const verse = first ? first.verse : null;
+  const single = merged.length === 1;
+  const to = single && first.to && first.to !== first.verse ? first.to : null;
+  const label = hasBook ? name : ctx.bookRaw || ctx.source;
+  const text = formatVerseListText(label, chapter, merged) || ctx.source;
   return {
     source: ctx.source,
     text: text || ctx.source,
@@ -378,7 +428,8 @@ function makeItem(ctx, chapter, verse, to) {
     bookRaw: ctx.bookRaw || "",
     chapter: chapter || null,
     verse: verse || null,
-    to: to && to !== verse ? to : null,
+    to: to,
+    spans: merged,
     candidates: uniqueByKey(ctx.candidates || []).map(r => ({ key: r.key, name: r.name }))
   };
 }
@@ -388,13 +439,7 @@ function flushCtx(ctx, items) {
     return;
   }
   const merged = mergeSpans(ctx.spans || []);
-  if (!merged.length) {
-    items.push(makeItem(ctx, ctx.chapter, null, null));
-    return;
-  }
-  merged.forEach(sp => {
-    items.push(makeItem(ctx, ctx.chapter, sp.verse, sp.to));
-  });
+  items.push(makeItem(ctx, ctx.chapter, merged));
 }
 
 function verseListResult(items) {
@@ -564,7 +609,10 @@ function applyBookChoices(items, answers, booksCacheObj, minConfidence) {
       key: rec.key,
       status: "ok",
       note: "",
-      text: formatVerseRefText(bookPinLabel(rec), item.chapter, item.verse, item.to)
+      text:
+        item.spans && item.spans.length
+          ? formatVerseListText(bookPinLabel(rec), item.chapter, item.spans)
+          : formatVerseRefText(bookPinLabel(rec), item.chapter, item.verse, item.to)
     };
   });
   return verseListResult(next);
@@ -591,6 +639,7 @@ function summarizeVerseList(parsed) {
 
 if (typeof globalThis === "object") {
   globalThis.resolveBookKeyFromMap = resolveBookKeyFromMap;
+  globalThis.pinVerseNumbers = pinVerseNumbers;
 }
 
 if (typeof module === "object" && typeof module.exports === "object") {
@@ -601,6 +650,9 @@ if (typeof module === "object" && typeof module.exports === "object") {
     verseListResult,
     summarizeVerseList,
     formatVerseRefText,
+    formatVerseListText,
+    formatSpansText,
+    pinVerseNumbers,
     normalizeBookQuery,
     getVerseBooks,
     bookPinLabel,

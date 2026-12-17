@@ -281,7 +281,7 @@ function onReferenceClick(target, e) {
     case "open": {
       const multiSelect = e.ctrlKey || e.metaKey || e.shiftKey; // metaKey for MacOs
       openPinReference(target).then(async ({ match }) => {
-        if (multiSelect && match && match.to) {
+        if (multiSelect && match && match.to && !(match.numbers && match.numbers.length)) {
           await doSelectVerses(match.to, false, false, false, true);
         }
         if (e.altKey) {
@@ -437,8 +437,7 @@ async function onReferenceKeydown(e) {
     if (focused) {
       const { match } = await openPinReference(focused);
       // check e.shiftKey in case isShiftKeyPressed is false set (eg. keyup before pin opened)
-      if ((isShiftKeyPressed || e.shiftKey) && match && match.to) {
-        // multiSelect
+      if ((isShiftKeyPressed || e.shiftKey) && match && match.to && !(match.numbers && match.numbers.length)) {
         await doSelectVerses(match.to, false, false, false, true);
       }
 
@@ -849,6 +848,9 @@ async function copyByOpeningReferences(targets, view, maskWrapper) {
 
 async function openPinReference(target, project = true) {
   const match = getVerseInfo(target.innerText);
+  if (match && typeof pinVerseNumbers === "function") {
+    match.numbers = pinVerseNumbers(target.innerText, 4);
+  }
   const icon = target.closest("tr").querySelector('a[data-key="remove"]');
   return openReference(match, project, icon);
 }
